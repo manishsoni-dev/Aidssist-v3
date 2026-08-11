@@ -51,7 +51,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title=settings.app_name,
     version=settings.app_version,
-    description="Autonomous data intelligence platform API.",
+    description="Local-first deterministic data intelligence API.",
     lifespan=lifespan,
 )
 

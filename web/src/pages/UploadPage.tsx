@@ -33,7 +33,7 @@ const featureCards = [
   },
   {
     title: "Ask your data",
-    description: "Prepare for conversational exploration once the backend query layer arrives.",
+    description: "Ask bounded, deterministic questions grounded in the uploaded dataset.",
     icon: MessageSquareText,
   },
 ];
