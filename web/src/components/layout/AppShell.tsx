@@ -24,7 +24,7 @@ export function AppShell({ children }: AppShellProps) {
             </div>
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-primary-light">Aidssist V3</p>
-              <p className="truncate text-xs text-on-surface-muted">Autonomous data intelligence</p>
+              <p className="truncate text-xs text-on-surface-muted">Deterministic data intelligence</p>
             </div>
           </div>
 
@@ -39,7 +39,7 @@ export function AppShell({ children }: AppShellProps) {
         <main className="flex flex-1 items-center py-10 sm:py-14">{children}</main>
 
         <footer className="pb-2 text-center text-xs text-on-surface-disabled">
-          Aidssist V3 foundation build · frontend shell
+          Aidssist V3 local-first data workspace
         </footer>
       </div>
     </div>

@@ -1,478 +1,133 @@
 # Aidssist v3
 
-Status: `3.0.0-rc3`
+Status: `3.0.0-rc3` — a local-first demo and controlled-evaluation project.
 
-Aidssist v3 is a local-first autonomous data intelligence platform. It uploads CSV and Excel `.xlsx` files, validates and profiles datasets, scores data quality, recommends charts, renders real visualizations, produces deterministic insights, forecasts time series, answers dataset questions with a safe rule-based Q&A engine, and exports HTML/JSON reports.
+> **Security and deployment boundary:** Aidssist is not production-ready and is not an autonomous AI service. It is intended for local demos and controlled internal evaluation. Do not expose it to the public internet without a reviewed authentication design, TLS, managed database/object storage, backups, monitoring, rate-limit review, and operational approval. Optional Gemini summaries are disabled unless a reviewed, server-side provider and key are configured.
 
-The product is intentionally deterministic first. LLM explanation layers can be added later behind clean provider interfaces, but analysis, forecasting, chat answers, and reports do not depend on AI-generated guesses.
+## Problem
 
-## Requirements
+CSV and Excel exploration commonly requires hopping between spreadsheets, charts, and one-off scripts. Aidssist provides one local workspace that makes its data-quality checks, deterministic analysis, forecasts, and exports visible and reproducible from the uploaded dataset.
 
-- macOS, Linux, or Windows with a Unix-like shell for the included Makefile commands.
-- Python 3.9+.
-- Node.js 20+ and npm 10+ recommended.
-- Modern browser: Safari 15+, Chrome, Edge, Firefox, or Arc.
+## Capabilities
 
-## Security Warning
+- Upload CSV and Excel `.xlsx` files and register them in a dataset workspace.
+- Profile columns and score missingness, duplicates, type clarity, cardinality, date parsing, constant columns, and potential outliers.
+- Produce deterministic insights and chart recommendations from the stored dataset.
+- Render chart data from backend endpoints, answer bounded dataset questions without arbitrary code or SQL, and generate statistical forecasts with assumptions and warnings.
+- Export HTML or JSON reports grounded in metadata and deterministic analysis.
+- Optionally add a server-side Gemini narrative layer; it remains disabled by default and never replaces deterministic outputs.
 
-Aidssist v3 RC3 is suitable for local demos and controlled internal evaluation. It is not ready for public internet deployment without production authentication hardening, TLS, managed database/object storage, backups, monitoring, and operational review.
-
-Never commit real `.env` files, API keys, JWT secrets, databases, uploaded datasets, generated reports, backups, `node_modules`, or Python virtual environments. Gemini keys must stay server-side only; use a newly rotated `GEMINI_API_KEY` and never reuse keys pasted into chat history.
-
-## Quick Start On macOS
-
-From Finder, double-click `start-macos.command`, or run:
-
-```bash
-cd ~/Desktop/Aidssist
-npm run dev
-```
-
-This starts:
-
-- Frontend: <http://127.0.0.1:5173/>
-- Backend: <http://127.0.0.1:8000/>
-- API docs: <http://127.0.0.1:8000/docs>
-
-Keep the terminal window open while using the app.
-
-`start-macos.command` runs the same dev command for Finder launches.
-
-## Fresh Clone Setup
-
-All-in-one local dev:
-
-```bash
-npm run dev
-```
-
-The command creates missing local dependencies, starts the backend, reuses an already-running frontend or backend when present, and keeps both services tied to one terminal.
-
-Check your workstation before starting:
-
-```bash
-make doctor
-```
-
-Backend only:
-
-```bash
-cd backend
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-alembic upgrade head
-uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload --reload-dir app
-```
-
-Frontend:
-
-```bash
-cd web
-npm install
-npm run dev
-```
-
-Open <http://127.0.0.1:5173/>.
-
-## Docker Quick Start
-
-Docker is the production-style local demo path:
-
-```bash
-docker compose down --remove-orphans
-docker compose build --no-cache
-docker compose up -d
-curl -i http://127.0.0.1:8000/health
-```
-
-Open <http://127.0.0.1:8080/>.
-
-Run the container smoke test after services are healthy:
-
-```bash
-make docker-smoke
-```
-
-To start the background worker profile:
-
-```bash
-COMPOSE_PROFILES=worker docker compose up -d worker
-```
-
-To reset Docker data during a fresh-install test:
-
-```bash
-docker compose down --volumes --remove-orphans
-```
-
-See [Release Candidate](docs/RELEASE_CANDIDATE.md) for the full RC verification runbook.
-
-## Live Demo Deployment
-
-Aidssist v3 can be deployed without buying a domain. Use platform-provided URLs such as Render `.onrender.com`, Railway `.up.railway.app`, Fly.io `.fly.dev`, Vercel `.vercel.app`, or Netlify `.netlify.app`.
-
-For a controlled live demo, enable user auth and set a strong server-side JWT secret:
-
-```bash
-python -c "import secrets; print(secrets.token_urlsafe(48))"
-```
-
-Do not commit the generated secret. Add it only in the hosting provider dashboard.
-
-Recommended starting points:
-
-- [Live Deployment](docs/LIVE_DEPLOYMENT.md)
-- [Railway Deployment](docs/RAILWAY_DEPLOYMENT.md)
-
-Recommended no-domain split:
-
-- Frontend: Vercel or Netlify free/static hosting.
-- Backend: Render or Railway web service.
-- Domain: use platform URLs; no custom domain required.
-
-If `https://aidssist-v3.onrender.com` shows JSON, that is expected: it is the backend API. Deploy the `web/` frontend to Vercel and open the generated `.vercel.app` URL.
-
-Vercel frontend setting:
+## Architecture
 
 ```text
-VITE_API_BASE_URL=/api
+React + Vite web client
+        |
+        | HTTP (local default: http://127.0.0.1:8000)
+        v
+FastAPI API -> dataset storage + SQLite metadata
+        |
+        +-> profiling / insights / chart-data / bounded Q&A / forecast / report services
+        +-> optional, server-side Gemini narrative provider (disabled by default)
 ```
 
-The Vercel config proxies `/api/*` to `https://aidssist-v3.onrender.com/*`, so the browser calls the same Vercel origin and avoids live-demo CORS drift. Non-Vercel static hosts can still set `VITE_API_BASE_URL=https://aidssist-v3.onrender.com` and configure backend CORS for that frontend URL.
-
-Render backend CORS after Vercel deploys:
-
-```text
-AIDSSIST_CORS_ORIGINS=https://aidssist-v3.vercel.app
-AIDSSIST_CORS_ORIGIN_REGEX=^$
-```
-
-GitHub Pages is not enough by itself because Aidssist has a FastAPI backend. Public deployments should use auth, exact CORS origins, persistent storage, and LLM disabled unless a reviewed backend-only Gemini key is configured. Free tiers may sleep or have usage limits, and persistent storage may require a paid plan.
-
-## Release Candidate Status
-
-Aidssist V3 RC3 has passed Docker Desktop runtime verification on macOS, including Docker Compose build, backend health, frontend nginx, sync smoke, async worker smoke, restart persistence, fresh-volume startup, and fresh upload/report smoke. RC1 remains published and unchanged; RC2 added publication/runtime polish, and RC3 adds Docker signoff.
+The [architecture guide](docs/ARCHITECTURE.md) documents the API, storage, jobs, and migration boundaries. The live frontend can proxy `/api/*` to a backend, but a reachable URL does not establish production readiness or a security guarantee.
 
 ## Screenshots
 
-Screenshots are intentionally not committed until final capture. Use [Screenshot Guide](docs/SCREENSHOT_GUIDE.md) to capture the upload page, dashboard, charts, forecast, ask-your-data chat, AI summary, report export, workspace/auth view, GitHub repo, and Docker/CI proof.
+The three fresh `sample-*` captures below use the repository’s public [`sample_data/sales_timeseries.csv`](sample_data/sales_timeseries.csv); no private data or generated UI imagery is included.
 
-## Make Commands
+| Local browser evidence | What it shows |
+| --- | --- |
+| ![Selected public sales time-series upload](docs/images/sample-upload-selected.jpg) | The complete upload panel with `sales_timeseries.csv` selected and the enabled Upload Dataset control. |
+| ![Sample dashboard metrics](docs/images/sample-dashboard-metrics.jpg) | The dashboard metric cards showing 24 rows and 6 columns. |
+| ![Sample data quality summary](docs/images/sample-quality-summary.jpg) | The visible quality summary: 100/100, zero missing cells, and zero duplicate rows. |
+
+The supplied 1440×1000 reference below is a pre-copy **empty upload-page** reference, not sample-run or dashboard evidence. Its visible legacy subtitle, “Autonomous data intelligence,” predates the current copy correction and is retained only because this supplied artifact must remain byte-for-byte unchanged.
+
+![Supplied pre-copy empty Aidssist upload-page reference](docs/images/demo-dashboard.png)
+
+## Verification and evidence
+
+Evidence lanes are deliberately separate:
+
+- **Local browser (fresh):** The public sales sample uploaded successfully and rendered 24 rows, 6 columns, deterministic quality/insights, charts, bounded Q&A, and a 12-period linear-regression forecast. The three `sample-*` captures above are from that local workflow; the separate reference capture is supplied prior evidence.
+- **Local source checks:** run `make test`, `make typecheck`, `make build`, and `make release-check`. The release check skips Docker only when the Docker CLI/engine is unavailable; a skip is not a Docker verification.
+- **Docker/Compose:** run `docker compose config`, `make docker-build`, `make docker-up`, and `make docker-smoke` only with a running Docker engine. This repository does not treat a static Compose file as runtime proof.
+- **Live deployment:** a live URL only proves that endpoint is reachable. It does not prove authentication, storage durability, background jobs, security posture, or production readiness. The Vercel `/api` proxy is documented in [Vercel deployment](docs/VERCEL_DEPLOYMENT.md).
+- **CI:** GitHub Actions runs only after a branch is published. Local results do not stand in for CI results.
+
+Before sharing or publishing, run Gitleaks against the current tree and history. Redact scan output: never include secrets, tokens, or private dataset contents in issues, screenshots, or reports.
+
+## Setup
+
+### Prerequisites
+
+- Python 3.9+
+- Node.js 20+ and npm 10+ recommended
+- A modern browser
+
+### Local development
+
+From the repository root:
 
 ```bash
-make help
-make install
-make dev
-make test
-make typecheck
-make build
 make doctor
-make release-check
+npm run dev
+```
+
+This starts the frontend at <http://127.0.0.1:5173/> and the backend at <http://127.0.0.1:8000/>. Open the frontend URL in a browser. On macOS, `start-macos.command` invokes the same local development path.
+
+For separate services:
+
+```bash
 make backend-install
 make backend-migrate
 make backend-run
-make backend-test
-make worker
-make worker-once
+
+# In another terminal
 make frontend-install
 make frontend-run
-make frontend-build
+```
+
+Use only the files in [`sample_data/`](sample_data/) for public demos:
+
+- `sales_timeseries.csv`: charts, forecast, Q&A, and report flow
+- `data_quality_issues.csv`: quality warnings and scoring
+- `no_forecast_dataset.csv`: forecast empty state
+
+## Operational detail
+
+### Docker local evaluation
+
+Docker is an optional local evaluation path, not a production assertion:
+
+```bash
+docker compose config
+docker compose build
+docker compose up -d
+curl -fsS http://127.0.0.1:8000/health
+make docker-smoke
+```
+
+Open <http://127.0.0.1:8080/> after the services are healthy. Stop the stack with `docker compose down`; only use `--volumes` when intentionally discarding disposable Docker data.
+
+### Environment and AI boundary
+
+Copy `.env.example` only for local overrides. Never commit real `.env` files, API keys, JWT secrets, databases, uploaded datasets, generated reports, backups, `node_modules`, or Python environments.
+
+`VITE_API_BASE_URL` selects the web client API base URL. Backend settings use the `AIDSSIST_` prefix. `AIDSSIST_LLM_ENABLED` defaults to false; if an optional Gemini provider is reviewed and enabled, keep `GEMINI_API_KEY` server-side only. See [Development](docs/DEVELOPMENT.md), [Deployment](docs/DEPLOYMENT.md), and [Production readiness](docs/PRODUCTION_READINESS.md) for the constraints and runbooks.
+
+### Commands
+
+```bash
+make test
+make typecheck
+make build
+make release-check
 make smoke
 make smoke-async
-make docker-build
-make docker-up
-make docker-smoke
-make docker-down
+make preflight
+make fail-safe-check
 ```
 
-Run `make smoke` after the backend is already running.
-
-## CI/CD
-
-Aidssist includes GitHub Actions workflows for development and release confidence:
-
-- `.github/workflows/ci.yml` runs on push and pull request. It installs backend/frontend dependencies, runs backend tests, runs frontend optional lint/typecheck/build, validates Docker Compose config, and builds Docker images.
-- `.github/workflows/docker-smoke.yml` is manual via `workflow_dispatch`. It builds Docker images, starts Compose, checks backend/frontend health, runs the backend smoke test, and always tears the stack down with volumes.
-
-Local release checks:
-
-```bash
-make release-check
-```
-
-The release check requires a clean working tree, runs tests and frontend checks, validates Docker Compose, builds images, and runs Docker smoke when Docker Desktop is available.
-
-## Tests And Builds
-
-Backend:
-
-```bash
-cd backend
-.venv/bin/pytest
-```
-
-Frontend:
-
-```bash
-cd web
-npm run typecheck
-npm run build
-```
-
-Backend smoke test:
-
-```bash
-cd backend
-source .venv/bin/activate
-python scripts/smoke_test.py
-```
-
-## Sample Data
-
-Use the files in `sample_data/`:
-
-- `sales_timeseries.csv`: charts, forecast, chat, and reports.
-- `data_quality_issues.csv`: missing values, duplicates, constant-column insights, and quality scoring.
-- `no_forecast_dataset.csv`: chart/chat/report flow with forecast empty state.
-
-## Environment Variables
-
-Copy `.env.example` if you need local overrides.
-
-Frontend:
-
-- `VITE_API_BASE_URL`: backend base URL. Defaults dynamically to `http://<current-host>:8000`.
-- `VITE_AIDSSIST_API_KEY`: optional internal/demo API key. This is visible in browser builds and is not real user auth.
-
-Backend variables use the `AIDSSIST_` prefix:
-
-- `AIDSSIST_ENVIRONMENT`: environment label.
-- `AIDSSIST_DATABASE_URL`: structured metadata DB. Default: `sqlite:///./aidssist.db`.
-- `AIDSSIST_MAX_UPLOAD_MB`: upload size limit. Default: `10`.
-- `AIDSSIST_AUTH_ENABLED`: require `X-Aidssist-API-Key` on protected endpoints when `true`. Default: `false`.
-- `AIDSSIST_API_KEY`: optional internal/demo API key.
-- `AIDSSIST_USER_AUTH_ENABLED`: enable real user login/session ownership. Default: `false`.
-- `AIDSSIST_JWT_SECRET_KEY`: required strong secret when user auth is enabled.
-- `AIDSSIST_JWT_ALGORITHM`: default `HS256`.
-- `AIDSSIST_ACCESS_TOKEN_EXPIRE_MINUTES`: default `1440`.
-- `AIDSSIST_RATE_LIMIT_ENABLED`: enable in-memory rate limiting. Default: `true`.
-- `AIDSSIST_RATE_LIMIT_REQUESTS`: requests per window. Default: `120`.
-- `AIDSSIST_RATE_LIMIT_WINDOW_SECONDS`: rate-limit window. Default: `60`.
-- `AIDSSIST_ASYNC_JOBS_ENABLED`: enables async-job feature flags for clients. Default: `false`.
-- `AIDSSIST_JOB_POLL_INTERVAL_SECONDS`: worker idle sleep interval. Default: `2`.
-- `AIDSSIST_JOB_MAX_ATTEMPTS`: max recorded attempts per job. Default: `3`.
-- `AIDSSIST_JOB_STALE_AFTER_MINUTES`: future stale-running-job threshold. Default: `30`.
-- `AIDSSIST_SAFE_MODE`: emergency safe mode. Default: `false`.
-- `AIDSSIST_READ_ONLY_MODE`: read-only maintenance mode. Default: `false`.
-- `AIDSSIST_BACKUP_DIR`: local backup zip directory. Default: `./backups`.
-- `AIDSSIST_BACKUP_RETENTION_DAYS`: backup age retention. Default: `14`.
-- `AIDSSIST_STARTUP_PREFLIGHT_ENABLED`: run startup preflight checks. Default: `true`.
-- `AIDSSIST_FAIL_FAST_ON_PREFLIGHT_ERROR`: fail startup on serious preflight errors. Default: `false`.
-- `AIDSSIST_AUTO_BACKUP_BEFORE_MIGRATION`: operational flag for migration runbooks. Default: `true`.
-- `AIDSSIST_MAX_BACKUP_COUNT`: maximum retained backup zips. Default: `20`.
-- `AIDSSIST_STORAGE_BACKEND`: storage provider. Default: `local`.
-- `AIDSSIST_STORAGE_LOCAL_ROOT`: local object root. Default: `./datasets`.
-- `AIDSSIST_REPORTS_LOCAL_ROOT`: local reports root. Default: `./reports`.
-- `AIDSSIST_S3_BUCKET`, `AIDSSIST_S3_REGION`, `AIDSSIST_S3_ENDPOINT_URL`, `AIDSSIST_S3_ACCESS_KEY_ID`, `AIDSSIST_S3_SECRET_ACCESS_KEY`, `AIDSSIST_S3_PREFIX`: future S3-compatible storage settings.
-- `AIDSSIST_CORS_ORIGINS`: optional configured frontend origins.
-- `AIDSSIST_CORS_ORIGIN_REGEX`: optional regex for development/preview origins.
-- `AIDSSIST_DATASETS_DIR`: optional local dataset storage directory.
-- `AIDSSIST_REPORTS_DIR`: optional local report storage directory.
-
-Production frontend/backend split:
-
-```text
-AIDSSIST_ENVIRONMENT=production
-AIDSSIST_USER_AUTH_ENABLED=true
-AIDSSIST_AUTH_ENABLED=false
-AIDSSIST_CORS_ORIGINS=https://aidssist-v3.vercel.app
-AIDSSIST_CORS_ORIGIN_REGEX=^$
-VITE_API_BASE_URL=/api
-```
-
-Do not use `AIDSSIST_CORS_ORIGINS=*` for the hosted demo or production. Wildcard CORS is only acceptable for short local diagnostics against disposable environments.
-
-Default local storage:
-
-- metadata database: `backend/aidssist.db` when running from `backend/`
-- datasets: `datasets/`
-- generated reports: `datasets/{dataset_id}/reports/{report_id}/`
-
-To import existing filesystem-only dataset artifacts into the database:
-
-```bash
-cd backend
-python scripts/sync_filesystem_to_db.py
-```
-
-Audit storage/artifact lifecycle:
-
-```bash
-cd backend
-python scripts/storage_audit.py
-```
-
-The audit reports missing storage objects, orphaned local files, and soft-deleted artifact records. It never deletes files unless explicitly run with `--delete-orphans --yes`.
-
-Run database migrations explicitly before production-style runs:
-
-```bash
-cd backend
-alembic upgrade head
-```
-
-## User Auth Mode
-
-Local development still works without login by default. To enable user accounts, workspaces, and workspace-level permissions:
-
-```bash
-export AIDSSIST_USER_AUTH_ENABLED=true
-export AIDSSIST_JWT_SECRET_KEY="replace-with-a-long-random-secret"
-cd backend
-source .venv/bin/activate
-uvicorn app.main:app --reload
-```
-
-The frontend detects `/auth/status`, shows login/register UI, stores the JWT in localStorage, and sends `Authorization: Bearer <token>` on API calls. New users get a personal workspace and uploads are assigned to the selected workspace.
-
-Workspace roles:
-
-- `owner`: full workspace control, including owner-level membership changes.
-- `admin`: dataset actions and member management for editor/viewer members.
-- `editor`: upload, analyze, forecast, chat, and generate reports.
-- `viewer`: read datasets, charts, chat, and download existing reports.
-
-## Background Jobs
-
-Heavy endpoints still run synchronously by default. Add `?async=true` to enqueue a durable database-backed job for:
-
-- `POST /datasets/{dataset_id}/analyze`
-- `POST /datasets/{dataset_id}/forecast`
-- `POST /datasets/{dataset_id}/report`
-
-Run a local worker:
-
-```bash
-cd backend
-python scripts/worker.py
-```
-
-Process one queued job and exit:
-
-```bash
-cd backend
-python scripts/worker.py --once
-```
-
-Check status with `GET /jobs/{job_id}`. SQLite worker concurrency is intentionally modest; Redis/Celery-style distributed queues are future work.
-
-## Observability And Diagnostics
-
-Every backend response includes an `X-Request-ID` header, and frontend API errors include that id when available. Backend logs are structured by default and include request/job/workspace context without logging secrets or uploaded dataset rows.
-
-Audit and diagnostics endpoints:
-
-- `GET /audit/events`
-- `GET /audit/events/{audit_id}`
-- `GET /diagnostics/system`
-- `GET /diagnostics/errors/recent`
-- `GET /diagnostics/preflight`
-- `POST /backups`
-- `GET /backups`
-- `GET /backups/{backup_id}/download`
-
-Useful local scripts:
-
-```bash
-cd backend
-python scripts/job_audit.py
-python scripts/storage_audit.py
-python scripts/create_backup.py
-python scripts/recover_jobs.py
-python scripts/repair_artifacts.py
-```
-
-Observability env vars:
-
-```text
-AIDSSIST_LOG_LEVEL=INFO
-AIDSSIST_LOG_FORMAT=json
-AIDSSIST_AUDIT_LOG_ENABLED=true
-AIDSSIST_REQUEST_LOGGING_ENABLED=true
-AIDSSIST_ERROR_DETAILS_ENABLED=false
-```
-
-## Optional Gemini AI Summary
-
-Aidssist can generate an optional AI explanation from deterministic analysis outputs. It is disabled by default and uses the current Python `google-genai` SDK when enabled.
-
-```bash
-export AIDSSIST_LLM_ENABLED=true
-export GEMINI_API_KEY="your-new-rotated-key"
-```
-
-Important: do not use keys pasted into chat or committed files. Treat exposed keys as compromised and rotate them. Gemini keys stay server-side only; never put them in `VITE_` frontend variables.
-
-The AI summary does not replace deterministic analysis, forecasting, charts, permissions, storage, jobs, or audit logs. No raw full CSV is sent; prompts are built from bounded metadata, profiles, insights, charts, correlations, and optional forecast summaries.
-
-## Storage And Artifacts
-
-Aidssist uses logical storage keys through a provider abstraction. Local filesystem storage remains the default and maps objects under `AIDSSIST_STORAGE_LOCAL_ROOT`.
-
-The database records durable artifacts for uploaded and generated files:
-
-- original CSV
-- metadata JSON
-- analysis JSON
-- forecast JSON
-- report HTML/JSON
-
-S3-compatible storage settings are scaffolded for a future provider, but S3 is not required or fully verified for local development.
-
-## Safari Notes
-
-- Use `http://127.0.0.1:5173/`, not a `file://` URL.
-- If Safari shows `API Offline`, wait a moment or click the status badge.
-- Favicons are cached aggressively; hard refresh if the app icon looks stale.
-
-## Troubleshooting
-
-- `API Offline`: start the backend and confirm <http://127.0.0.1:8000/health>.
-- Upload fails: confirm the file is CSV or Excel `.xlsx` and under 10 MB.
-- Forecast unavailable: use a dataset with at least one parseable datetime column and one numeric target.
-- Report generation returns 400: open the dashboard first so analysis runs.
-- Port already in use: stop the process using port `5173` or `8000`, or edit the run command.
-- In some Codex sandbox sessions, `npm` may need a bundled fallback path. Normal local development should use regular `npm`.
-
-## Connector Status
-
-- Excel `.xlsx`: supported through file upload.
-- Power BI: connector option is visible, but direct import requires Microsoft OAuth/workspace credentials.
-- Tableau: connector option is visible, but direct import requires Tableau REST API credentials.
-- Aidssist Link: connector option is visible as a future secure push/import path.
-
-## Documentation
-
-- [Development](docs/DEVELOPMENT.md)
-- [API](docs/API.md)
-- [Architecture](docs/ARCHITECTURE.md)
-- [QA Checklist](docs/QA_CHECKLIST.md)
-- [Frontend Smoke Test](docs/FRONTEND_SMOKE_TEST.md)
-- [Performance Notes](docs/PERFORMANCE.md)
-- [Deployment](docs/DEPLOYMENT.md)
-- [Live Deployment](docs/LIVE_DEPLOYMENT.md)
-- [Vercel Deployment](docs/VERCEL_DEPLOYMENT.md)
-- [Railway Deployment](docs/RAILWAY_DEPLOYMENT.md)
-- [Production Readiness](docs/PRODUCTION_READINESS.md)
-- [Release Candidate](docs/RELEASE_CANDIDATE.md)
-- [Release Notes](docs/RELEASE_NOTES.md)
-- [GitHub Publication](docs/GITHUB_PUBLICATION.md)
-- [Fail-Safe](docs/FAILSAFE.md)
-- [Backup And Restore](docs/BACKUP_RESTORE.md)
-- [Runbook](docs/RUNBOOK.md)
-- [Demo Script](docs/DEMO_SCRIPT.md)
-- [Launch Kit](docs/LAUNCH_KIT.md)
-- [Screenshot Guide](docs/SCREENSHOT_GUIDE.md)
-- [LinkedIn Post Drafts](docs/LINKEDIN_POST.md)
-- [Product One-Pager](docs/PRODUCT_ONE_PAGER.md)
+`make smoke` requires a running local backend. The [runbook](docs/RUNBOOK.md), [QA checklist](docs/QA_CHECKLIST.md), [API guide](docs/API.md), [screenshot guide](docs/SCREENSHOT_GUIDE.md), and [release candidate guide](docs/RELEASE_CANDIDATE.md) provide the remaining operational context.
