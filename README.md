@@ -34,17 +34,17 @@ The [architecture guide](docs/ARCHITECTURE.md) documents the API, storage, jobs,
 
 ## Screenshots
 
-All captures use the repository’s public [`sample_data/sales_timeseries.csv`](sample_data/sales_timeseries.csv); no private data or generated UI imagery is included.
+The three fresh `sample-*` captures below use the repository’s public [`sample_data/sales_timeseries.csv`](sample_data/sales_timeseries.csv); no private data or generated UI imagery is included.
 
 | Local browser evidence | What it shows |
 | --- | --- |
-| ![Selected public sales time-series upload](docs/images/sample-upload-selected.jpg) | The upload workflow with the public sample selected. |
-| ![Sample dashboard overview](docs/images/sample-dashboard-overview.jpg) | 24 rows, 6 columns, deterministic quality score, and insight cards. |
-| ![Statistical forecast](docs/images/sample-forecast.jpg) | A 12-period linear-regression forecast with the local controls visible. |
+| ![Selected public sales time-series upload](docs/images/sample-upload-selected.jpg) | The complete upload panel with `sales_timeseries.csv` selected and the enabled Upload Dataset control. |
+| ![Sample dashboard metrics](docs/images/sample-dashboard-metrics.jpg) | The dashboard metric cards showing 24 rows and 6 columns. |
+| ![Sample data quality summary](docs/images/sample-quality-summary.jpg) | The visible quality summary: 100/100, zero missing cells, and zero duplicate rows. |
 
-The supplied 1440×1000 reference capture is retained below after visual confirmation that it depicts the same Aidssist upload/dashboard UI.
+The supplied 1440×1000 reference below is a pre-copy **empty upload-page** reference, not sample-run or dashboard evidence. Its visible legacy subtitle, “Autonomous data intelligence,” predates the current copy correction and is retained only because this supplied artifact must remain byte-for-byte unchanged.
 
-![Aidssist dashboard reference capture](docs/images/demo-dashboard.png)
+![Supplied pre-copy empty Aidssist upload-page reference](docs/images/demo-dashboard.png)
 
 ## Verification and evidence
 
